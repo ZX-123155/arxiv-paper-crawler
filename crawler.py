@@ -1,34 +1,44 @@
 """
 arXiv 论文爬虫：搜索 + 下载 PDF
 ==============================
-提供函数：搜索 arXiv、获取元数据、下载 PDF
+提供函数：搜索 arXiv、获取元数据、下载 PDF、读取已下载记录
 """
 
 import requests
-import time
+import json
 from pathlib import Path
-from typing import List, Dict
+from typing import List, Dict, Set
 from xml.etree import ElementTree as ET
 
 ARXIV_API = "http://export.arxiv.org/api/query"
 
 
-def search_papers(query: str, max_results: int = 10, random_page: bool = False) -> List[Dict]:
+def load_downloaded_ids(papers_dir: Path) -> Set[str]:
+    """读取已下载的 arxiv_id 集合（从 _index.json）"""
+    index_path = papers_dir / "_index.json"
+    if not index_path.exists():
+        return set()
+    try:
+        with open(index_path, "r", encoding="utf-8") as f:
+            index = json.load(f)
+        return {item["arxiv_id"] for item in index if "arxiv_id" in item}
+    except Exception:
+        return set()
+
+
+def search_papers(query: str, max_results: int = 10, skip: int = 0) -> List[Dict]:
     """搜索 arXiv 论文，返回元数据列表
     
     Args:
         query: 搜索关键词
-        max_results: 最大结果数
-        random_page: True=跳过随机页（每次不同），False=从头开始
+        max_results: 最大获取数量
+        skip: 跳过前 N 篇（用来跳过已下载的，避免重复）
     """
-    import random
-    # 随机翻页 + 按提交日期排序 = 每次搜到不同论文
-    start = random.randint(0, min(500, 1000)) if random_page else 0
     params = {
         "search_query": f"all:{query}",
-        "start": start,
+        "start": skip,
         "max_results": max_results,
-        "sortBy": "submittedDate",      # 按提交日期排序（每天都有新论文）
+        "sortBy": "relevance",
         "sortOrder": "descending",
     }
     headers = {"User-Agent": "PaperCrawler/1.0 (research use)"}

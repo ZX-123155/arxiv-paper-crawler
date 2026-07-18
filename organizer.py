@@ -1,6 +1,4 @@
-"""
-文件组织器：一篇论文一个文件夹，保存元数据和解析结果
-"""
+"""文件组织器：一篇论文一个文件夹，保存元数据和解析结果"""
 
 import json
 from pathlib import Path
@@ -9,7 +7,6 @@ from datetime import datetime
 
 
 def save_metadata(paper_dir: Path, metadata: Dict):
-    """保存论文元数据到 paper.json"""
     meta = {
         "title": metadata.get("title", ""),
         "authors": metadata.get("authors", []),
@@ -21,18 +18,16 @@ def save_metadata(paper_dir: Path, metadata: Dict):
         "year": metadata.get("year", ""),
         "crawled_at": datetime.now().isoformat(),
     }
-    path = paper_dir / "paper.json"
-    path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (paper_dir / "paper.json").write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def save_abstract(paper_dir: Path, abstract: str):
-    """单独保存摘要"""
-    path = paper_dir / "abstract.json"
-    path.write_text(json.dumps({"abstract": abstract}, ensure_ascii=False, indent=2), encoding="utf-8")
+    (paper_dir / "abstract.json").write_text(
+        json.dumps({"abstract": abstract}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def save_summary(paper_dir: Path, metadata: Dict, parse_result: Dict):
-    """保存总索引文件"""
     summary = {
         "index": paper_dir.name.split("_")[0],
         "title": metadata.get("title", ""),
@@ -46,17 +41,17 @@ def save_summary(paper_dir: Path, metadata: Dict, parse_result: Dict):
         "references_count": len(parse_result.get("references", [])),
         "crawled_at": datetime.now().isoformat(),
     }
-    path = paper_dir / "summary.json"
-    path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    (paper_dir / "summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def save_master_index(papers_dir: Path, all_results: list):
-    """保存所有论文的总索引"""
-    index = []
+def save_master_index(papers_dir: Path, all_results: list, append: bool = False):
+    """保存总索引。append=True 时追加到已有索引后面，不会覆盖。"""
+    new_entries = []
     for item in all_results:
         meta = item["metadata"]
         parse = item.get("parse_result", {})
-        index.append({
+        new_entries.append({
             "folder": item["folder_name"],
             "title": meta.get("title", ""),
             "authors": meta.get("authors", []),
@@ -67,6 +62,18 @@ def save_master_index(papers_dir: Path, all_results: list):
             "references": len(parse.get("references", [])),
         })
 
+    if append:
+        index_path = papers_dir / "_index.json"
+        old_entries = []
+        if index_path.exists():
+            try:
+                old_entries = json.loads(index_path.read_text("utf-8"))
+            except Exception:
+                pass
+        all_entries = old_entries + new_entries
+    else:
+        all_entries = new_entries
+
     path = papers_dir / "_index.json"
-    path.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[done] 总索引: {path}")
+    path.write_text(json.dumps(all_entries, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[done] 总索引: {path} ({len(all_entries)} 篇)")
