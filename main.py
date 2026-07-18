@@ -33,22 +33,38 @@ from parser import extract_all
 from organizer import save_metadata, save_abstract, save_summary, save_master_index
 
 # 配置
-QUERY = "robot learning"
+# 关键词池：每次随机选一个，保证次次不同
+QUERY_POOL = [
+    "robot learning manipulation",
+    "reinforcement learning robotics",
+    "SLAM visual odometry",
+    "computer vision object detection",
+    "imitation learning robot",
+    "motion planning autonomous",
+    "deep learning point cloud",
+    "sensor fusion IMU",
+    "grasping manipulation robot",
+    "human robot interaction",
+]
+QUERY = QUERY_POOL[0]   # 默认用第一个，运行时随机切换
 MAX_PAPERS = 10
+RANDOM_PAGE = True
 PAPERS_DIR = Path(__file__).parent / "papers"
 
 
 def main():
+    import random
+    query = random.choice(QUERY_POOL) if RANDOM_PAGE else QUERY
+    papers = search_papers(query, max_results=MAX_PAPERS, random_page=RANDOM_PAGE)
     print("=" * 60)
     print("arXiv 论文爬取 + 解析工具")
     print("=" * 60)
-    print(f"搜索关键词: {QUERY}")
-    print(f"最大数量: {MAX_PAPERS}")
+    print(f"搜索关键词: {query}")
     print(f"输出目录: {PAPERS_DIR}")
     print()
 
     # ---- Step 1: 搜索论文 ----
-    papers = search_papers(QUERY, max_results=MAX_PAPERS)
+    papers = search_papers(QUERY, max_results=MAX_PAPERS, random_page=RANDOM_PAGE)
 
     if not papers:
         print("未找到论文，退出")

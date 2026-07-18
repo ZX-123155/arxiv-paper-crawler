@@ -13,13 +13,22 @@ from xml.etree import ElementTree as ET
 ARXIV_API = "http://export.arxiv.org/api/query"
 
 
-def search_papers(query: str, max_results: int = 10) -> List[Dict]:
-    """搜索 arXiv 论文，返回元数据列表"""
+def search_papers(query: str, max_results: int = 10, random_page: bool = False) -> List[Dict]:
+    """搜索 arXiv 论文，返回元数据列表
+    
+    Args:
+        query: 搜索关键词
+        max_results: 最大结果数
+        random_page: True=跳过随机页（每次不同），False=从头开始
+    """
+    import random
+    # 随机翻页 + 按提交日期排序 = 每次搜到不同论文
+    start = random.randint(0, min(500, 1000)) if random_page else 0
     params = {
         "search_query": f"all:{query}",
-        "start": 0,
+        "start": start,
         "max_results": max_results,
-        "sortBy": "relevance",
+        "sortBy": "submittedDate",      # 按提交日期排序（每天都有新论文）
         "sortOrder": "descending",
     }
     headers = {"User-Agent": "PaperCrawler/1.0 (research use)"}
@@ -51,7 +60,9 @@ def search_papers(query: str, max_results: int = 10) -> List[Dict]:
 
         id_el = entry.find("atom:id", ns)
         arxiv_url = id_el.text.strip() if id_el is not None and id_el.text else ""
-        arxiv_id = arxiv_url.split("/abs/")[-1].rstrip("v0123456789")
+        # 提取纯 ID：去掉 URL 前缀和版本号
+        raw_id = arxiv_url.split("/abs/")[-1]
+        arxiv_id = raw_id.split("v")[0] if "v" in raw_id else raw_id
 
         published_el = entry.find("atom:published", ns)
         published = published_el.text[:10] if published_el is not None and published_el.text else ""
